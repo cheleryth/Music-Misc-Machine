@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chord Grid — 음악을 코드 시트로</title>
+  <style>
+    :root { --ink:#181712; --muted:#6f6b60; --paper:#f5f1e8; --card:#fffdf8; --orange:#f0642d; --orange-soft:#ffd9c7; --line:#d9d3c5; --green:#ddebce; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font-family:Inter, Pretendard, system-ui, sans-serif; }
+    button, input, select { font:inherit; }
+    .shell { max-width:1180px; margin:auto; padding:0 28px 64px; }
+    header { height:76px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:12px; font-weight:900; letter-spacing:-.04em; font-size:21px; }
+    .mark { width:34px; height:34px; display:grid; place-items:center; border-radius:50%; background:var(--orange); color:white; font-size:18px; transform:rotate(-8deg); }
+    .badge { padding:7px 11px; background:var(--green); border:1px solid #bdd2a8; border-radius:999px; font-size:12px; font-weight:800; }
+    main { padding-top:52px; }
+    h1 { max-width:760px; margin:0; font:900 clamp(42px,7vw,78px)/.98 Georgia, serif; letter-spacing:-.055em; }
+    .accent { color:var(--orange); font-style:italic; }
+    .lead { max-width:650px; margin:24px 0 36px; color:var(--muted); font-size:18px; line-height:1.7; }
+    .uploader { position:relative; display:grid; grid-template-columns:96px 1fr auto; gap:20px; align-items:center; min-height:132px; padding:22px 25px; background:var(--card); border:2px dashed #bbb3a4; border-radius:18px; box-shadow:0 10px 32px #746d5c15; transition:.2s; }
+    .uploader.drag { border-color:var(--orange); background:#fff8f3; transform:translateY(-2px); }
+    .upload-icon { width:78px; height:78px; display:grid; place-items:center; background:var(--orange-soft); border-radius:14px; font-size:32px; }
+    .upload-title { font-weight:850; font-size:19px; margin-bottom:7px; }
+    .upload-copy { color:var(--muted); font-size:14px; }
+    .primary, .secondary { border:0; cursor:pointer; border-radius:10px; padding:13px 18px; font-weight:850; }
+    .primary { background:var(--ink); color:white; }
+    .primary:hover { background:var(--orange); }
+    .secondary { background:#ece7dc; color:var(--ink); }
+    #fileInput { position:absolute; width:1px; height:1px; opacity:0; }
+    .workspace { display:none; margin-top:34px; }
+    .workspace.show { display:block; }
+    .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+    .track { display:grid; grid-template-columns:58px 1fr auto; gap:16px; align-items:center; padding:18px 22px; border-bottom:1px solid var(--line); }
+    .play { width:48px; height:48px; border:0; border-radius:50%; background:var(--orange); color:white; font-size:18px; cursor:pointer; }
+    .track-name { font-weight:850; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .track-meta { color:var(--muted); font-size:13px; margin-top:5px; }
+    .progress { height:5px; background:#e3ded4; border-radius:10px; margin-top:11px; overflow:hidden; cursor:pointer; }
+    .progress > i { display:block; width:0; height:100%; background:var(--orange); }
+    .controls { display:flex; flex-wrap:wrap; align-items:end; gap:18px; padding:18px 22px; }
+    label { display:grid; gap:7px; color:var(--muted); font-size:12px; font-weight:750; }
+    select, input[type=number] { min-width:100px; padding:10px 11px; background:white; border:1px solid var(--line); border-radius:8px; color:var(--ink); }
+    .spacer { flex:1; }
+    .status { display:none; margin:26px 0; padding:24px; text-align:center; }
+    .status.show { display:block; }
+    .spinner { width:28px; height:28px; margin:0 auto 12px; border:3px solid var(--orange-soft); border-top-color:var(--orange); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .result { display:none; margin-top:28px; }
+    .result.show { display:block; }
+    .result-head { display:flex; justify-content:space-between; align-items:end; gap:20px; margin-bottom:18px; }
+    h2 { margin:0 0 5px; font:800 30px Georgia, serif; }
+    .stats { color:var(--muted); font-size:14px; }
+    .sheet { padding:28px; background:var(--card); border:1px solid var(--line); border-radius:16px; }
+    .set { display:grid; grid-template-columns:repeat(var(--cols),1fr); margin-bottom:22px; border-top:3px solid var(--ink); border-bottom:3px solid var(--ink); }
+    .beat { position:relative; min-height:75px; padding:13px 10px; border-right:1px solid var(--line); font:700 20px Georgia,serif; transition:background .18s, color .18s, transform .18s, box-shadow .18s; }
+    .beat:first-child { border-left:3px solid var(--ink); }
+    .beat.measure-end { border-right:3px solid var(--ink); }
+    .beat-no { position:absolute; right:7px; bottom:5px; color:#aaa397; font:10px Inter,sans-serif; }
+    .empty { color:#b0aa9e; font-weight:400; }
+    .beat.active { z-index:2; color:white; background:var(--orange); transform:translateY(-4px) scale(1.025); box-shadow:0 8px 20px #f0642d55; }
+    .beat.active .beat-no { color:#ffe4d7; }
+    .toggle { display:flex; align-items:center; gap:9px; padding:10px 12px; color:var(--ink); background:#f1ece1; border-radius:9px; cursor:pointer; font-size:13px; }
+    .toggle input { accent-color:var(--orange); }
+    footer { margin-top:44px; color:var(--muted); font-size:12px; text-align:center; }
+    @media(max-width:700px){ .uploader{grid-template-columns:64px 1fr}.upload-icon{width:60px;height:60px}.uploader .primary{grid-column:1/-1}.track{grid-template-columns:48px 1fr}.track>span{display:none}.controls{align-items:stretch}.controls label{flex:1}.spacer{display:none}.controls button{flex:1}.sheet{padding:16px}.beat{min-height:65px;font-size:16px;padding:9px 6px} }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header><div class="brand"><span class="mark">♫</span> CHORD GRID</div><span class="badge">100% 브라우저 분석</span></header>
+    <main>
+      <h1>들리는 음악을<br><span class="accent">보이는 코드로.</span></h1>
+      <p class="lead">음원 파일을 올리면 BPM과 코드를 분석해 마디와 박자에 맞춘 깔끔한 코드 시트를 만듭니다. 파일은 서버로 전송되지 않습니다.</p>
+
+      <section class="uploader" id="dropZone">
+        <div class="upload-icon">♬</div>
+        <div><div class="upload-title">음원을 여기에 놓아주세요</div><div class="upload-copy">MP3, WAV, M4A, OGG · 브라우저가 재생할 수 있는 오디오</div></div>
+        <button class="primary" id="chooseBtn">파일 선택</button>
+        <input id="fileInput" type="file" accept="audio/*">
+      </section>
+
+      <section class="workspace" id="workspace">
+        <div class="panel">
+          <div class="track"><button class="play" id="playBtn">▶</button><div><div class="track-name" id="trackName"></div><div class="track-meta" id="trackMeta"></div><div class="progress" id="progress"><i id="progressBar"></i></div></div><span id="time">0:00</span></div>
+          <div class="controls">
+            <label>박자표<select id="meter"><option value="4">4 / 4</option><option value="3">3 / 4</option><option value="6">6 / 8</option></select></label>
+            <label>한 줄의 마디 수<select id="measures"><option>4</option><option>2</option><option>3</option><option>6</option><option>8</option></select></label>
+            <label>BPM 보정<input id="bpmInput" type="number" min="40" max="240" placeholder="자동"></label>
+            <label class="toggle"><input id="pianoToggle" type="checkbox" checked> 코드 피아노 연주</label>
+            <span class="spacer"></span><button class="secondary" id="demoBtn">예시 보기</button><button class="primary" id="analyzeBtn">정밀 분석하기</button>
+          </div>
+        </div>
+      </section>
+      <section class="status panel" id="status"><div class="spinner"></div><strong id="statusTitle">음악의 리듬을 듣고 있어요…</strong><div class="track-meta" id="statusCopy">BPM과 화음을 분석합니다.</div></section>
+      <section class="result" id="result"><div class="result-head"><div><h2>Chord sheet</h2><div class="stats" id="stats"></div></div><button class="secondary" id="copyBtn">텍스트 복사</button></div><div class="sheet" id="sheet"></div></section>
+    </main>
+    <footer>Chord Grid · 모든 분석은 이 기기 안에서만 처리됩니다.</footer>
+  </div>
+  <audio id="audio"></audio>
+  <script>
+    const $ = id => document.getElementById(id);
+    const state = { file:null, buffer:null, bpm:0, chords:[], offset:0, active:-1, synth:null };
+    const ctx = () => new (window.AudioContext || window.webkitAudioContext)();
+    function fmt(sec){ sec=Math.max(0,sec||0); return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0'); }
+    function loadFile(file){
+      if(!file || !file.type.startsWith('audio/')) return alert('오디오 파일을 선택해 주세요.');
+      state.file=file; state.buffer=null; $('audio').src=URL.createObjectURL(file); $('trackName').textContent=file.name;
+      $('trackMeta').textContent=(file.size/1048576).toFixed(1)+' MB · 분석할 준비가 됐어요'; $('workspace').classList.add('show'); $('result').classList.remove('show');
+    }
+    $('chooseBtn').onclick=()=>$('fileInput').click(); $('fileInput').onchange=e=>loadFile(e.target.files[0]);
+    ['dragenter','dragover'].forEach(n=>$('dropZone').addEventListener(n,e=>{e.preventDefault();$('dropZone').classList.add('drag')}));
+    ['dragleave','drop'].forEach(n=>$('dropZone').addEventListener(n,e=>{e.preventDefault();$('dropZone').classList.remove('drag')}));
+    $('dropZone').addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+    $('playBtn').onclick=()=>{ if($('audio').paused){$('audio').play();$('playBtn').textContent='❚❚'}else{$('audio').pause();$('playBtn').textContent='▶'} };
+    $('audio').ontimeupdate=()=>{ $('progressBar').style.width=(100*$('audio').currentTime/$('audio').duration||0)+'%'; $('time').textContent=fmt($('audio').currentTime); syncBeat(); };
+    $('audio').onended=()=>$('playBtn').textContent='▶';
+    $('progress').onclick=e=>{ if($('audio').duration) $('audio').currentTime=e.offsetX/e.currentTarget.clientWidth*$('audio').duration; };
+
+    async function decode(){ if(state.buffer)return state.buffer; const ac=ctx(); state.buffer=await ac.decodeAudioData(await state.file.arrayBuffer()); await ac.close(); return state.buffer; }
+    function mono(buffer){ const n=buffer.length, out=new Float32Array(n); for(let c=0;c<buffer.numberOfChannels;c++){const d=buffer.getChannelData(c);for(let i=0;i<n;i++)out[i]+=d[i]/buffer.numberOfChannels} return out; }
+    function rhythm(data,sr){
+      const hop=1024, env=[]; let prev=0; for(let p=0;p+hop<data.length;p+=hop){let sum=0;for(let i=0;i<hop;i++)sum+=data[p+i]*data[p+i];let rms=Math.sqrt(sum/hop);env.push(Math.max(0,rms-prev));prev=rms*.6+prev*.4}
+      let best=120, score=-1; for(let bpm=60;bpm<=190;bpm++){let lag=Math.round(60*sr/(bpm*hop)),s=0;for(let i=lag;i<env.length;i++)s+=env[i]*env[i-lag];if(s>score){score=s;best=bpm}}
+      const lag=Math.round(60*sr/(best*hop)); let phase=0,phaseScore=-1; for(let p=0;p<lag;p++){let s=0;for(let i=p;i<env.length;i+=lag)s+=env[i];if(s>phaseScore){phaseScore=s;phase=p}}
+      return { bpm:best, offset:phase*hop/sr };
+    }
+    function goertzel(data,start,len,sr,f){ const w=2*Math.PI*f/sr,co=2*Math.cos(w);let a=0,b=0;for(let i=0;i<len&&start+i<data.length;i++){let q=data[start+i]+co*a-b;b=a;a=q}return a*a+b*b-co*a*b; }
+    function chordAt(data,sr,start,len){
+      const chroma=Array(12).fill(0); for(let midi=36;midi<=83;midi++){let f=440*Math.pow(2,(midi-69)/12), harmonic=goertzel(data,start,len,sr,f);chroma[midi%12]+=harmonic/Math.sqrt(f)}
+      const sum=chroma.reduce((a,b)=>a+b,0)||1; for(let i=0;i<12;i++)chroma[i]/=sum;
+      const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+      const types=[['',[0,4,7]],['m',[0,3,7]],['sus4',[0,5,7]],['dim',[0,3,6]],['M7',[0,4,7,11]],['7',[0,4,7,10]],['m7',[0,3,7,10]],['mM7',[0,3,7,11]]]; let best={s:-1,n:'—',root:0};
+      for(let r=0;r<12;r++)for(const [suffix,tones] of types){const hit=tones.reduce((s,t)=>s+chroma[(r+t)%12],0)/tones.length;const miss=chroma.reduce((s,v,i)=>s+(tones.includes((i-r+12)%12)?0:v),0)/(12-tones.length);const score=hit-miss*.38+(tones.length===3?.012:0);if(score>best.s)best={s:score,n:names[r]+suffix,root:r,tones}}
+      // 베이스 음이 루트와 다르고 화음 구성음이면 분수 코드로 표기한다.
+      let bass={v:0,n:best.root}; for(let midi=36;midi<=55;midi++){const v=goertzel(data,start,len,sr,440*Math.pow(2,(midi-69)/12))/Math.sqrt(midi);if(v>bass.v)bass={v,n:midi%12}}
+      if(bass.n!==best.root&&best.tones.includes((bass.n-best.root+12)%12))best.n+='/'+names[bass.n];
+      return best.s<.035?'—':best.n;
+    }
+    function smooth(list){return list.map((c,i)=>{const a=list[i-1],b=list[i+1];return a&&a===b&&c!==a?a:c})}
+    async function analyze(){
+      if(!state.file)return; $('status').classList.add('show');$('result').classList.remove('show');$('analyzeBtn').disabled=true;
+      try{ await new Promise(r=>setTimeout(r,40)); const b=await decode(),data=mono(b),sr=b.sampleRate, detected=rhythm(data,sr); let bpm=+$('bpmInput').value||detected.bpm; state.bpm=bpm;state.offset=detected.offset;
+        const beatSec=60/bpm, beats=Math.min(Math.floor((b.duration-state.offset)/beatSec),512), windowLen=Math.min(Math.floor(beatSec*.9*sr),32768); state.chords=[];
+        for(let i=0;i<beats;i++){state.chords.push(chordAt(data,sr,Math.floor((state.offset+i*beatSec)*sr),windowLen));if(i%12===0){$('statusCopy').textContent=`${beats}박자 중 ${i+1}박자 정밀 분석 중`;await new Promise(r=>setTimeout(r,0))}} state.chords=smooth(state.chords);
+        render(state.chords,bpm,b.duration);
+      }catch(e){alert('이 파일을 분석할 수 없습니다. 다른 형식의 음원을 사용해 주세요.');console.error(e)}finally{$('status').classList.remove('show');$('analyzeBtn').disabled=false}
+    }
+    function render(chords,bpm,duration){
+      const meter=+$('meter').value, mps=+$('measures').value, cols=meter*mps, sheet=$('sheet'); sheet.innerHTML='';sheet.style.setProperty('--cols',cols);
+      for(let s=0;s<chords.length;s+=cols){const row=document.createElement('div');row.className='set';for(let i=s;i<Math.min(s+cols,chords.length);i++){const cell=document.createElement('div'),same=i>0&&chords[i]===chords[i-1];cell.dataset.beat=i;cell.className='beat'+((i+1)%meter===0?' measure-end':'');cell.innerHTML=`<span class="${same||chords[i]==='—'?'empty':''}">${same?'':chords[i]}</span><span class="beat-no">${i%meter+1}</span>`;row.appendChild(cell)}sheet.appendChild(row)}
+      $('stats').textContent=`${Math.round(bpm)} BPM · ${meter}/4 · ${Math.ceil(chords.length/meter)}마디 · ${fmt(duration)}`;$('bpmInput').value=Math.round(bpm);$('result').classList.add('show');$('result').scrollIntoView({behavior:'smooth'});
+    }
+    $('analyzeBtn').onclick=analyze;
+    function chordNotes(name){if(!name||name==='—')return[];const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],rootName=name.match(/^[A-G](?:#)?/)[0],root=names.indexOf(rootName),suffix=name.slice(rootName.length).split('/')[0];let iv=suffix==='sus4'?[0,5,7]:suffix==='dim'?[0,3,6]:suffix.startsWith('m')?[0,3,7]:[0,4,7];if(suffix.includes('M7'))iv.push(11);else if(suffix.includes('7'))iv.push(10);return iv.map(x=>48+root+x)}
+    function playChord(name){if(!$('pianoToggle').checked)return;state.synth=state.synth||ctx();const now=state.synth.currentTime;for(const midi of chordNotes(name)){const o=state.synth.createOscillator(),g=state.synth.createGain();o.type='triangle';o.frequency.value=440*Math.pow(2,(midi-69)/12);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.07,now+.025);g.gain.exponentialRampToValueAtTime(.0001,now+Math.min(.8,50/state.bpm));o.connect(g).connect(state.synth.destination);o.start(now);o.stop(now+1)}}
+    function syncBeat(){if(!state.chords.length||!state.bpm)return;const beat=Math.floor(($('audio').currentTime-state.offset)/(60/state.bpm));if(beat===state.active)return;document.querySelector('.beat.active')?.classList.remove('active');state.active=beat;if(beat>=0&&beat<state.chords.length){const cell=document.querySelector(`[data-beat="${beat}"]`);cell?.classList.add('active');cell?.scrollIntoView({behavior:'smooth',block:'center'});playChord(state.chords[beat])}}
+    $('demoBtn').onclick=()=>{state.bpm=96;state.offset=0;state.chords=['Am','Am','F','F','C','C','G7','G7','Asus4','C/E','FM7','FM7','Ddim','Ddim','E7','E7','Am7','Am7','F','G','CM7','CM7','CM7','CM7'];render(state.chords,96,15)};
+    $('copyBtn').onclick=async()=>{const meter=+$('meter').value, text=state.chords.map((c,i)=>(i%meter?'':'| ')+(i&&c===state.chords[i-1]?'·':c)+' '+((i+1)%meter===0?'|\n':'')).join('');await navigator.clipboard.writeText(text);$('copyBtn').textContent='복사했어요!';setTimeout(()=>$('copyBtn').textContent='텍스트 복사',1400)};
+    $('meter').onchange=()=>state.chords.length&&render(state.chords,state.bpm,$('audio').duration||15);$('measures').onchange=$('meter').onchange;
+  </script>
+</body>
+</html>
